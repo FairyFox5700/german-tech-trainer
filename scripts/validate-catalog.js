@@ -1,9 +1,11 @@
 import {readFile} from 'node:fs/promises';
 import {normalizeTerm} from '../src/core.js';
+import {validateCourse} from '../src/grammar-course.js';
+import {GRAMMAR_TOC} from './grammar-toc.js';
 
 const readJson = async name => JSON.parse(await readFile(new URL(`../content/${name}`, import.meta.url), 'utf8'));
-const [data, grammar, listening, resources] = await Promise.all([
-  readJson('catalog.json'), readJson('grammar.json'), readJson('listening-plan.json'), readJson('resources.json')
+const [data, grammar, listening, resources, course] = await Promise.all([
+  readJson('catalog.json'), readJson('grammar.json'), readJson('listening-plan.json'), readJson('resources.json'), readJson('grammar-course.json')
 ]);
 const errors = [];
 if (data.schemaVersion !== 1) errors.push('catalog schemaVersion must be 1');
@@ -60,8 +62,17 @@ for(const [index,resource] of (resources.resources||[]).entries()){
   try{const url=new URL(resource.url);if(url.protocol!=='https:')errors.push(`${at}.url must use HTTPS`);}catch{errors.push(`${at}.url is invalid`);}
 }
 
+errors.push(...validateCourse(course, {expectedLessons: 88, expectedToc: GRAMMAR_TOC}).map(message => `grammar course: ${message}`));
+for (const lesson of course.lessons || []) {
+  for (const exercise of lesson.exercises || []) {
+    if (ids.has(exercise.id)) errors.push(`grammar course: exercise id collides with other content: ${exercise.id}`); else ids.add(exercise.id);
+  }
+}
+
 if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);
 }
-console.log(`Content valid: ${data.words.length} vocabulary terms, ${grammar.exercises.length} grammar exercises, ${listening.days.length} listening days, ${resources.resources.length} external resources (${data.catalogVersion})`);
+const courseExercises = course.lessons.reduce((total, lesson) => total + lesson.exercises.length, 0);
+const courseExamples = course.lessons.reduce((total, lesson) => total + lesson.examples.length, 0);
+console.log(`Content valid: ${data.words.length} vocabulary terms, ${grammar.exercises.length} grammar exercises, ${course.lessons.length} grammar course lessons (${courseExamples} examples, ${courseExercises} exercises), ${listening.days.length} listening days, ${resources.resources.length} external resources (${data.catalogVersion})`);

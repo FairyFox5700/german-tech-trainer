@@ -1,5 +1,5 @@
-const CACHE = 'werkwort-v6';
-const ASSETS = ['./','./index.html','./styles.css','./src/app.js','./src/core.js','./content/catalog.json','./content/grammar.json','./content/listening-plan.json','./content/resources.json','./manifest.webmanifest','./assets/icon.svg'];
+const CACHE = 'werkwort-v7';
+const ASSETS = ['./','./index.html','./styles.css','./src/app.js','./src/core.js','./src/grammar-course.js','./src/grammar-course-ui.js','./content/catalog.json','./content/grammar.json','./content/grammar-course.json','./content/listening-plan.json','./content/resources.json','./manifest.webmanifest','./assets/icon.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch', event => {

@@ -1,5 +1,13 @@
-import {chromium} from 'file:///C:/Users/tysch/AppData/Local/hermes/skills/creative/linkedin-one-pager/scripts/node_modules/playwright/index.mjs';
 import assert from 'node:assert/strict';
+
+// Playwright is not a project dependency. Point PLAYWRIGHT_MODULE at an installed copy
+// (for example: npm i --no-save playwright && npx playwright install chromium) or let this script find "playwright".
+async function loadPlaywright(){
+  const candidates=[process.env.PLAYWRIGHT_MODULE,'playwright','file:///C:/Users/tysch/AppData/Local/hermes/skills/creative/linkedin-one-pager/scripts/node_modules/playwright/index.mjs'].filter(Boolean);
+  for(const specifier of candidates){try{return await import(specifier);}catch{}}
+  throw new Error('Playwright could not be loaded. Install it (npm i --no-save playwright && npx playwright install chromium) or set PLAYWRIGHT_MODULE to its index.mjs path.');
+}
+const {chromium}=await loadPlaywright();
 
 const base=(process.env.BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/,'');
 const browser = await chromium.launch({headless:true});
@@ -64,6 +72,113 @@ assert.equal(await page.locator('.listening-day a[target="_blank"][rel="noopener
 await page.locator('[data-listening-id="telc-listening-day-1"]').check();
 const listeningState=await page.evaluate(()=>JSON.parse(localStorage.getItem('werkwort.state.v1')));
 assert.deepEqual(listeningState.telcB2Listening.completedDayIds,['telc-listening-day-1']);
+// Grammar course: overview, search, lesson content, incorrect then correct answers, persistence.
+await page.goto(`${base}/#/grammar`);
+await page.waitForSelector('.gc-lesson-row');
+assert.match(await page.locator('main h1').innerText(),/Grammar course/);
+assert.equal(await page.locator('.gc-lesson-row').count(),88);
+assert.equal(await page.locator('.gc-section').count(),14);
+assert.equal(await page.locator('.side-nav [data-route="grammar"].active').count(),1);
+await page.locator('#gcSearch').fill('Passiv');
+const passiveRows=await page.locator('.gc-lesson-row').count();
+assert.ok(passiveRows>=6&&passiveRows<30,`unexpected search result count: ${passiveRows}`);
+assert.equal(await page.locator('#gcSearch').evaluate(el=>el===document.activeElement),true,'search keeps focus while typing');
+await page.locator('#gcSearch').fill('');
+await page.locator('#gcLevel').selectOption('C1');
+assert.ok(await page.locator('.gc-lesson-row').count()>=8);
+await page.locator('#gcLevel').selectOption('');
+assert.equal(await page.locator('.gc-lesson-row').count(),88);
+assert.match(await page.locator('#gcContinue').innerText(),/Start lesson 1/);
+await page.locator('#gcContinue').click();
+await page.waitForSelector('.gc-lesson');
+assert.match(page.url(),/#\/grammar\/gc-01$/);
+assert.match(await page.locator('main h1').innerText(),/Verbposition in einfachen Sätzen/);
+assert.ok(await page.locator('.gc-example').count()>=3);
+assert.ok(await page.locator('.gc-chunk').count()>=4);
+assert.equal(await page.locator('.gc-rule').count(),1);
+assert.ok(await page.locator('.gc-step').count()>=3);
+await page.keyboard.press('p');
+// Exercise 1 (multiple choice): wrong answer first, then retry.
+await page.locator('#gcCheck').click();
+assert.match(await page.locator('#gcFeedback').innerText(),/Answer first/);
+await page.locator('.gc-option',{hasText:'Morgen ich fahre nach Berlin.'}).click();
+await page.locator('#gcCheck').click();
+assert.match(await page.locator('.gc-feedback.bad').innerText(),/Not quite[\s\S]*Correct answer: Morgen fahre ich nach Berlin\./);
+let courseState=await page.evaluate(()=>JSON.parse(localStorage.getItem('werkwort.state.v1')).grammarCourse);
+assert.equal(courseState.lessons['gc-01'].answers['gc-01-e1'].tries,1);
+assert.equal(courseState.lessons['gc-01'].answers['gc-01-e1'].correct,false);
+await page.locator('[data-gc-retry]').click();
+await page.locator('.gc-option',{hasText:'Morgen fahre ich nach Berlin.'}).click();
+await page.keyboard.press('Enter');
+assert.match(await page.locator('.gc-feedback.ok').innerText(),/Correct!/);
+await page.locator('#gcNext').click();
+// Exercise 2 (ordering): build the sentence from the word bank.
+for(const token of 'Ich rufe dich morgen an.'.split(' ')){
+  await page.locator('.gc-bank .gc-token',{hasText:new RegExp(`^${token.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}$`)}).first().click();
+}
+await page.locator('#gcCheck').click();
+assert.match(await page.locator('.gc-feedback.ok').innerText(),/Correct!/);
+await page.locator('#gcNext').click();
+// Exercise 3 (fill in): learner input is never injected as HTML; Enter checks; case is ignored.
+await page.locator('#gcAnswer').fill('<img src=x onerror="window.__xss=1">');
+await page.keyboard.press('Enter');
+assert.match(await page.locator('.gc-feedback.bad').innerText(),/Correct answer: machst/);
+assert.equal(await page.locator('.gc-feedback img, #gcPanel img').count(),0);
+assert.equal(await page.evaluate(()=>window.__xss),undefined);
+await page.locator('[data-gc-retry]').click();
+await page.locator('#gcAnswer').fill('  MACHST ');
+await page.keyboard.press('Enter');
+assert.match(await page.locator('.gc-feedback.ok').innerText(),/Correct!/);
+await page.locator('#gcNext').click();
+// Exercise 4: hint, then answer; finishing shows the lesson result.
+await page.locator('[data-gc-hint]').click();
+assert.equal(await page.locator('#gcHint').count(),1);
+await page.locator('#gcAnswer').fill('an');
+await page.keyboard.press('Enter');
+await page.locator('#gcNext').click();
+assert.match(await page.locator('.gc-summary-panel').innerText(),/50%/);
+courseState=await page.evaluate(()=>JSON.parse(localStorage.getItem('werkwort.state.v1')).grammarCourse);
+assert.equal(courseState.lessons['gc-01'].completed,true);
+assert.equal(courseState.lessons['gc-01'].bestScore,50);
+assert.equal(courseState.lastLessonId,'gc-01');
+await page.reload({waitUntil:'networkidle'});
+await page.waitForSelector('.gc-lesson');
+assert.match(await page.locator('#gcProgress').innerText(),/4 \/ 4 solved/);
+await page.goto(`${base}/#/grammar`);
+await page.waitForSelector('.gc-lesson-row');
+assert.match(await page.locator('[data-gc-lesson="gc-01"] .gc-status').innerText(),/completed · 50%/i);
+assert.match(await page.locator('#gcContinue').innerText(),/Next lesson 2/);
+assert.match(await page.locator('.gc-summary').innerText(),/1\s*of 88 lessons completed/);
+await page.goto(`${base}/#/progress`);
+assert.match(await page.locator('main').innerText(),/Grammar course[\s\S]*1 \/ 88/);
+// Retry keeps completion and best score.
+await page.goto(`${base}/#/grammar/gc-01`);
+await page.waitForSelector('.gc-lesson');
+await page.locator('[data-gc-goto="3"]').click();
+await page.locator('#gcNext').click();
+await page.locator('[data-gc-restart]').click();
+courseState=await page.evaluate(()=>JSON.parse(localStorage.getItem('werkwort.state.v1')).grammarCourse);
+assert.deepEqual(courseState.lessons['gc-01'].answers,{});
+assert.equal(courseState.lessons['gc-01'].completed,true);
+assert.equal(courseState.lessons['gc-01'].bestScore,50);
+assert.equal(await page.locator('.gc-step.ok, .gc-step.late').count(),0);
+await page.goto(`${base}/#/grammar/gc-404`);
+assert.match(await page.locator('main h1').innerText(),/Lesson not found/);
+await page.setViewportSize({width:320,height:568});
+await page.goto(`${base}/#/grammar/gc-12`);
+await page.waitForSelector('.gc-lesson');
+await page.waitForTimeout(100);
+const gcMobile=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,navItems:document.querySelectorAll('.bottom-nav a').length,navMin:Math.min(...[...document.querySelectorAll('.bottom-nav a')].map(a=>a.getBoundingClientRect().width)),navClip:[...document.querySelectorAll('.bottom-nav a')].some(a=>a.scrollWidth>a.clientWidth),step:Math.min(...[...document.querySelectorAll('.gc-step')].map(a=>a.getBoundingClientRect().height)),stepW:Math.min(...[...document.querySelectorAll('.gc-step')].map(a=>a.getBoundingClientRect().width)),check:document.querySelector('#gcCheck')?.getBoundingClientRect().height}));
+assert.ok(gcMobile.overflow<=0,`grammar lesson mobile overflow: ${gcMobile.overflow}px`);
+assert.equal(gcMobile.navItems,5);
+assert.ok(!gcMobile.navClip,'bottom navigation labels are clipped');
+assert.ok(gcMobile.step>=44&&gcMobile.stepW>=44&&gcMobile.check>=44,`grammar touch targets too small: ${JSON.stringify(gcMobile)}`);
+await page.goto(`${base}/#/grammar`);
+await page.waitForSelector('.gc-lesson-row',{state:'attached'});
+const gcOverviewOverflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+assert.ok(gcOverviewOverflow<=0,`grammar overview mobile overflow: ${gcOverviewOverflow}px`);
+await page.setViewportSize({width:1280,height:800});
+await page.goto(`${base}/#/learn`);
 await page.setViewportSize({width:320,height:568});
 await page.waitForTimeout(100);
 const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
@@ -105,7 +220,57 @@ await context.setOffline(true);
 await page.reload({waitUntil:'domcontentloaded'});
 await page.waitForSelector('main h1');
 assert.match(await page.locator('main h1').innerText(),/Vocabulary library/);
+await page.goto(`${base}/#/grammar/gc-44`);
+await page.waitForSelector('.gc-lesson');
+assert.match(await page.locator('main h1').innerText(),/Das Verb lassen/);
+await page.goto(`${base}/#/grammar`);
+await page.waitForSelector('.gc-lesson-row',{state:'attached'});
+assert.equal(await page.locator('.gc-lesson-row').count(),88);
 await context.setOffline(false);
+// Every lesson and every exercise can be completed through the real UI with its documented answer.
+await page.setViewportSize({width:1280,height:800});
+const fullCourse=await page.evaluate(async()=>(await fetch('./content/grammar-course.json')).json());
+let solvedExercises=0;
+for(const lesson of fullCourse.lessons){
+  await page.goto(`${base}/#/grammar/${lesson.id}`);
+  await page.waitForSelector('#gcPanel .gc-form');
+  await page.locator('[data-gc-goto="0"]').click();
+  for(const exercise of lesson.exercises){
+    if(exercise.type==='choice')await page.getByRole('radio',{name:exercise.answer,exact:true}).check();
+    if(exercise.type==='fill')await page.locator('#gcAnswer').fill(exercise.answers[exercise.answers.length-1]);
+    if(exercise.type==='order'){for(const token of exercise.answers[0].split(' '))await page.locator('.gc-bank').getByRole('button',{name:token,exact:true}).first().click();}
+    await page.locator('#gcCheck').click();
+    await page.locator('#gcFeedback .gc-feedback.ok').waitFor({timeout:5000});
+    solvedExercises++;
+    await page.locator('#gcNext').click();
+  }
+  await page.locator('.gc-summary-panel').waitFor({timeout:5000});
+}
+assert.equal(solvedExercises,fullCourse.lessons.reduce((total,lesson)=>total+lesson.exercises.length,0));
+const finished=await page.evaluate(()=>JSON.parse(localStorage.getItem('werkwort.state.v1')).grammarCourse);
+assert.equal(Object.values(finished.lessons).filter(item=>item.completed).length,88);
+await page.goto(`${base}/#/grammar`);
+await page.waitForSelector('.gc-lesson-row',{state:'attached'});
+assert.match(await page.locator('.gc-summary').innerText(),/88\s*of 88 lessons completed/);
+assert.match(await page.locator('#gcContinue').innerText(),/Review lesson/);
+// Export/import/reset include grammar-course progress.
+const exported=await page.evaluate(()=>JSON.parse(localStorage.getItem('werkwort.state.v1')));
+assert.equal(exported.grammarCourse.lessons['gc-01'].completed,true,'export contains grammar-course progress');
+exported.grammarCourse.lessons['gc-02']={answers:{'gc-02-e1':{tries:1,correct:true,firstTry:true}},completed:false,bestScore:0,runs:1};
+exported.grammarCourse.lessons['gc-9999']={answers:{},completed:true,bestScore:100};
+await page.locator('#settingsButton').click();
+await page.locator('#importInput').setInputFiles({name:'werkwort-progress.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(exported))});
+await page.waitForTimeout(250);
+const imported=await page.evaluate(()=>JSON.parse(localStorage.getItem('werkwort.state.v1')).grammarCourse);
+assert.equal(imported.lessons['gc-01'].completed,true);
+assert.equal(imported.lessons['gc-02'].answers['gc-02-e1'].correct,true);
+assert.equal(imported.lessons['gc-9999'],undefined,'unknown lessons are dropped on import');
+page.once('dialog',dialog=>dialog.accept());
+await page.locator('#settingsButton').click();
+await page.locator('#resetButton').click();
+await page.waitForTimeout(250);
+const afterReset=await page.evaluate(()=>JSON.parse(localStorage.getItem('werkwort.state.v1')).grammarCourse);
+assert.deepEqual(afterReset,{lessons:{},lastLessonId:null});
 assert.equal(errors.length,0,`browser errors: ${errors.join(' | ')}`);
-console.log(JSON.stringify({learn:true,savedDashboard:true,savedLibraryFilter:true,reviewPersisted:true,progress:true,libraryCount:150,externalResources:8,grammarSessionCount:25,grammarResume:true,listeningDays:7,listeningPersisted:true,mobileOverflow:overflow,longTermMobile:[390,320],offlineReload:true,errors},null,2));
+console.log(JSON.stringify({learn:true,savedDashboard:true,savedLibraryFilter:true,reviewPersisted:true,progress:true,libraryCount:150,externalResources:8,grammarSessionCount:25,grammarResume:true,listeningDays:7,listeningPersisted:true,grammarCourse:{lessons:88,sections:14,allExercisesSolvable:solvedExercises,search:true,incorrectThenCorrect:true,ordering:true,fillIn:true,persisted:true,mobile320:true,offline:true,exportImportReset:true},mobileOverflow:overflow,longTermMobile:[390,320],offlineReload:true,errors},null,2));
 await browser.close();

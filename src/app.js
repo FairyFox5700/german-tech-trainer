@@ -1,4 +1,6 @@
 import {selectDailySet, selectMore, scheduleReview, aggregateProgress, localDateKey, toggleSaved, parsePracticeCount, togglePlanCompletion} from './core.js';
+import {normalizeCourseProgress, courseSummary} from './grammar-course.js';
+import {createGrammarCourseUI} from './grammar-course-ui.js';
 
 const STORAGE_KEY = 'werkwort.state.v1';
 const app = document.querySelector('#app');
@@ -8,6 +10,8 @@ let catalog = [];
 let grammar = [];
 let listeningPlan = [];
 let resources = [];
+let course = null;
+let courseError = '';
 let byId = new Map();
 let revealed = false;
 let answerLock = false;
@@ -17,14 +21,25 @@ const defaultState = () => ({
   schemaVersion:1,
   settings:{dailyTarget:10,practiceCount:10,speechRate:0.9,listenFirst:false,levels:['B2','C1'],domains:[]},
   cards:{}, dailySets:{}, activity:{}, savedIds:[], currentSession:null, practiceCounter:0,
-  telcB2Listening:{completedDayIds:[]}
+  telcB2Listening:{completedDayIds:[]},
+  grammarCourse:{lessons:{},lastLessonId:null}
 });
+
+function rawCourseProgress(raw){
+  const lessons=raw&&typeof raw.lessons==='object'&&raw.lessons&&!Array.isArray(raw.lessons)?raw.lessons:{};
+  return {lessons,lastLessonId:typeof raw?.lastLessonId==='string'?raw.lastLessonId:null};
+}
+function mergeState(parsed){
+  const base=defaultState();
+  const merged={...base,...parsed,settings:{...base.settings,...parsed.settings},telcB2Listening:{...base.telcB2Listening,...parsed.telcB2Listening},grammarCourse:rawCourseProgress(parsed.grammarCourse)};
+  return course?{...merged,grammarCourse:normalizeCourseProgress(merged.grammarCourse,course)}:merged;
+}
 
 function loadState(){
   try {
     const parsed=JSON.parse(localStorage.getItem(STORAGE_KEY));
     if(!parsed || parsed.schemaVersion!==1) return defaultState();
-    return {...defaultState(),...parsed,settings:{...defaultState().settings,...parsed.settings},telcB2Listening:{...defaultState().telcB2Listening,...parsed.telcB2Listening}};
+    return mergeState(parsed);
   } catch { showToast('Saved progress was unreadable. A fresh local profile was opened.'); return defaultState(); }
 }
 let state=loadState();
@@ -32,7 +47,7 @@ function saveState(){ try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state)
 function esc(value=''){return String(value).replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));}
 function showToast(message){toast.textContent=message;toast.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>toast.classList.remove('show'),3200);}
 function today(){return localDateKey(new Date(),timeZone);}
-function currentRoute(){const route=location.hash.replace('#/','').split('?')[0];return ['learn','practice','progress','library'].includes(route)?route:'learn';}
+function currentRoute(){const route=location.hash.replace('#/','').split('?')[0].split('/')[0];return ['learn','practice','grammar','progress','library'].includes(route)?route:'learn';}
 function setActiveNav(){document.querySelectorAll('[data-route]').forEach(link=>link.classList.toggle('active',link.dataset.route===currentRoute()));}
 
 function eligibleCatalog(filters=state.settings){
@@ -176,7 +191,7 @@ function renderPractice(){
       <label>Session length<input name="count" id="practiceCount" type="number" min="1" max="100" step="1" inputmode="numeric" value="${state.settings.practiceCount||10}" aria-describedby="countHelp countError"><small id="countHelp" class="muted">Choose 1–100. If fewer cards match, all available cards are used.</small><span id="countError" class="field-error" role="alert"></span></label>
       <button class="button primary" type="submit">Start practice</button>
     </form></section>
-    <section class="card config-card"><h2>Available practice</h2><div class="metric-row"><span>Grammar sentences</span><b>${grammar.length}</b></div><div class="metric-row"><span>Vocabulary terms</span><b>${catalog.length}</b></div><div class="metric-row"><span>Due now</span><b>${dueIds().length}</b></div><p class="muted">Grammar content is original CEFR-aligned practice and is not copied from the Grammatik aktiv books. Listening mode applies only to the session you start.</p></section>
+    <section class="card config-card"><h2>Available practice</h2><div class="metric-row"><span>Grammar sentences</span><b>${grammar.length}</b></div><div class="metric-row"><span>Vocabulary terms</span><b>${catalog.length}</b></div><div class="metric-row"><span>Due now</span><b>${dueIds().length}</b></div><p class="muted">Grammar content is original CEFR-aligned practice and is not copied from the Grammatik aktiv books. Listening mode applies only to the session you start.</p><p class="muted">Want full explanations and checked exercises? Open the <a href="#/grammar">Grammar course</a>.</p></section>
   </div>`;
 }
 function syncPracticeForm(){
@@ -216,7 +231,12 @@ function renderProgress(){
   app.innerHTML=pageHeader('Your record','Progress','Weekly and monthly totals are calculated from completed reviews in this browser.')+`
   <div class="progress-grid"><div class="card stat"><b>${progress.week.studied}</b><span>words this week</span></div><div class="card stat"><b>${progress.week.accuracy}%</b><span>weekly recall</span></div><div class="card stat"><b>${progress.month.activeDays}</b><span>active days this month</span></div><div class="card stat"><b>${progress.month.studied}</b><span>words this month</span></div></div>
   <section class="card chart-card"><h2>Last seven days</h2><div class="bars">${days.map(d=>`<div class="bar-wrap" aria-label="${d.label}: ${d.value} words"><span class="bar-value">${d.value}</span><i class="bar" style="height:${Math.max(2,d.value/max*125)}px"></i><span class="bar-label">${d.label}</span></div>`).join('')}</div></section>
-  <section class="card chart-card"><h2>Vocabulary state</h2><div class="mastery"><div><b>${catalog.length-entries.length}</b><span>New</span></div><div><b>${entries.length-mastered-weak}</b><span>Learning</span></div><div><b>${mastered}</b><span>Mastered</span></div><div><b>${weak}</b><span>Weak</span></div></div><p class="muted">“Mastered” means several successful recalls over spaced days. This is vocabulary practice data, not a formal CEFR proficiency assessment.</p></section>`;
+  <section class="card chart-card"><h2>Vocabulary state</h2><div class="mastery"><div><b>${catalog.length-entries.length}</b><span>New</span></div><div><b>${entries.length-mastered-weak}</b><span>Learning</span></div><div><b>${mastered}</b><span>Mastered</span></div><div><b>${weak}</b><span>Weak</span></div></div><p class="muted">“Mastered” means several successful recalls over spaced days. This is vocabulary practice data, not a formal CEFR proficiency assessment.</p></section>${courseProgressCard()}`;
+}
+function courseProgressCard(){
+  if(!course)return '';
+  const s=courseSummary(state.grammarCourse,course);
+  return `<section class="card chart-card"><h2>Grammar course</h2><div class="mastery"><div><b>${s.completed} / ${s.total}</b><span>Completed</span></div><div><b>${s.mastered}</b><span>Mastered</span></div><div><b>${s.started-s.completed}</b><span>In progress</span></div><div><b>${s.completed?s.averageBest+'%':'–'}</b><span>Average best score</span></div></div><div class="actions"><a class="button" href="#/grammar">Open the grammar course</a></div></section>`;
 }
 
 function resourceHub(){
@@ -246,12 +266,15 @@ function openSettings(){
   document.querySelector('#dailyTarget').value=state.settings.dailyTarget;document.querySelector('#speechRate').value=state.settings.speechRate;document.querySelector('#speechRateOutput').textContent=`${Number(state.settings.speechRate).toFixed(2)}×`;document.querySelector('#listenFirst').checked=state.settings.listenFirst;document.querySelector('#settingsDialog').showModal();
 }
 function exportProgress(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`werkwort-progress-${today()}.json`;a.click();URL.revokeObjectURL(url);}
-async function importProgress(file){try{const parsed=JSON.parse(await file.text());if(parsed.schemaVersion!==1||typeof parsed.cards!=='object'||typeof parsed.activity!=='object')throw new Error();state={...defaultState(),...parsed,settings:{...defaultState().settings,...parsed.settings},telcB2Listening:{...defaultState().telcB2Listening,...parsed.telcB2Listening}};saveState();document.querySelector('#settingsDialog').close();showToast('Progress imported.');render();}catch{showToast('That file is not a valid WerkWort export.');}}
-function resetProgress(){if(!confirm('Delete all WerkWort progress and settings from this browser?'))return;localStorage.removeItem(STORAGE_KEY);state=defaultState();document.querySelector('#settingsDialog').close();saveState();showToast('Local progress reset.');render();}
+async function importProgress(file){try{const parsed=JSON.parse(await file.text());if(parsed.schemaVersion!==1||typeof parsed.cards!=='object'||typeof parsed.activity!=='object')throw new Error();state=mergeState(parsed);courseUI.resetView();saveState();document.querySelector('#settingsDialog').close();showToast('Progress imported.');render();}catch{showToast('That file is not a valid WerkWort export.');}}
+function resetProgress(){if(!confirm('Delete all WerkWort progress and settings from this browser?'))return;localStorage.removeItem(STORAGE_KEY);state=defaultState();courseUI.resetView();document.querySelector('#settingsDialog').close();saveState();showToast('Local progress reset.');render();}
 
-function render(){setActiveNav();stopAudio();const route=currentRoute();if(route==='learn')renderLearn();if(route==='practice'){renderPractice();syncPracticeForm();}if(route==='progress')renderProgress();if(route==='library')renderLibrary();updateStreak();}
+function render(){setActiveNav();stopAudio();const route=currentRoute();if(route==='learn')renderLearn();if(route==='practice'){renderPractice();syncPracticeForm();}if(route==='grammar')courseUI.render();if(route==='progress')renderProgress();if(route==='library')renderLibrary();updateStreak();}
+
+const courseUI=createGrammarCourseUI({app,getState:()=>state,saveState,esc,showToast,speak,getCourse:()=>course,getLoadError:()=>courseError});
 
 app.addEventListener('click',event=>{
+  if(courseUI.handleClick(event))return;
   const action=event.target.closest('[data-action]')?.dataset.action;
   if(action==='start-daily')startDaily();
   if(action==='practice-more')startExtraPractice();
@@ -266,15 +289,17 @@ app.addEventListener('click',event=>{
   const libraryId=event.target.closest('[data-library-speak]')?.dataset.librarySpeak;if(libraryId)speak(byId.get(libraryId)?.speechText||'');
   const saveId=event.target.closest('[data-save-id]')?.dataset.saveId;if(saveId){const remove=isSaved(saveId);state.savedIds=toggleSaved(state.savedIds,saveId,remove);saveState();showToast(remove?'Removed from saved words.':'Saved to your dashboard.');render();}
 });
-app.addEventListener('submit',event=>{if(event.target.id==='practiceForm'){event.preventDefault();submitPractice(event.target);}});
-app.addEventListener('input',event=>{if(event.target.id==='librarySearch'){clearTimeout(updateLibraryHash.timer);updateLibraryHash.timer=setTimeout(updateLibraryHash,220);}});
+app.addEventListener('submit',event=>{if(courseUI.handleSubmit(event))return;if(event.target.id==='practiceForm'){event.preventDefault();submitPractice(event.target);}});
+app.addEventListener('input',event=>{if(courseUI.handleInput(event))return;if(event.target.id==='librarySearch'){clearTimeout(updateLibraryHash.timer);updateLibraryHash.timer=setTimeout(updateLibraryHash,220);}});
 app.addEventListener('change',event=>{
+  if(courseUI.handleChange(event))return;
   if(['libraryLevel','libraryDomain'].includes(event.target.id))updateLibraryHash();
   if(event.target.id==='practiceKind')syncPracticeForm();
   const listeningId=event.target.dataset.listeningId;if(listeningId){const valid=listeningPlan.map(day=>day.id);state.telcB2Listening.completedDayIds=togglePlanCompletion(state.telcB2Listening.completedDayIds,listeningId,event.target.checked,valid);saveState();render();}
 });
 document.addEventListener('keydown',event=>{
   if(['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName))return;
+  if(currentRoute()==='grammar'||!state.currentSession)return;
   if(event.code==='Space'&&!revealed&&state.currentSession){event.preventDefault();revealed=true;renderSession();}
   if(revealed&&['1','2','3','4'].includes(event.key))answer(['again','hard','good','easy'][Number(event.key)-1]);
   if(event.key.toLowerCase()==='p'&&state.currentSession?.kind!=='grammar'){const w=byId.get(state.currentSession.ids[state.currentSession.index]);if(w)speak(w.speechText);}
@@ -291,10 +316,12 @@ document.querySelector('#resetButton').addEventListener('click',resetProgress);
 
 async function init(){
   try{
+    const courseRequest=fetch('./content/grammar-course.json').then(response=>{if(!response.ok)throw new Error('The grammar course could not be loaded');return response.json();}).then(data=>{if(!Array.isArray(data?.lessons)||!Array.isArray(data?.sections))throw new Error('The grammar course file is not valid');course=data;state.grammarCourse=normalizeCourseProgress(state.grammarCourse,course);}).catch(error=>{courseError=error.message;});
     const [catalogResponse,grammarResponse,listeningResponse,resourcesResponse]=await Promise.all([fetch('./content/catalog.json'),fetch('./content/grammar.json'),fetch('./content/listening-plan.json'),fetch('./content/resources.json')]);
     if(!catalogResponse.ok||!grammarResponse.ok||!listeningResponse.ok||!resourcesResponse.ok)throw new Error('One or more study files could not be loaded');
     const [catalogData,grammarData,listeningData,resourcesData]=await Promise.all([catalogResponse.json(),grammarResponse.json(),listeningResponse.json(),resourcesResponse.json()]);
     catalog=catalogData.words;grammar=grammarData.exercises;listeningPlan=listeningData.days;resources=resourcesData.resources;byId=new Map([...catalog,...grammar].map(item=>[item.id,item]));
+    await courseRequest;
     if(!location.hash)location.hash='#/learn';render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
   }catch(error){app.innerHTML=`<div class="error-state"><h1>Study content could not load</h1><p>${esc(error.message)}. Reload the page while online.</p><button class="button primary" onclick="location.reload()">Reload</button></div>`;}
 }
