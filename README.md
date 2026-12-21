@@ -63,7 +63,7 @@ Never reuse an ID. Corrections should keep the ID and increment the entry revisi
 
 The course lives in `content/grammar-course.json` (`schemaVersion` 1). It contains `sections` and 88 `lessons`; each lesson has `id` (`gc-01` … `gc-88`, never reused), `number`, `sectionId`, `level`, `title`, `summary`, `explanation`, `rule`, `whenToUse`, `examples` (`de`, `en`, optional `note`), `mistakes` (`note`, optional `wrong`/`right`) and `exercises`. Exercise types: `choice` (`options`, `answer`), `fill` (`prompt` with one `___`, accepted `answers`) and `order` (shuffled `tokens`, accepted `answers`); each has an optional `hint` and a required `explanation`. `**bold**` markers highlight the key word in text and examples. `src/grammar-course.js` validates the schema (`npm run validate`) and the 88 titles are pinned in `scripts/grammar-toc.js`. When you change a lesson, keep its `id`; the learner's progress is stored per lesson and exercise id.
 
-The lessons are original explanations and exercises written for WerkWort; no textbook prose or exercises are reproduced.
+The grammar rules are independently paraphrased and aligned chapter by chapter with *Grammatik aktiv B2–C1* (Cornelsen). Examples and exercises are original WerkWort practice material and may combine closely related grammar beyond a chapter’s page spread; textbook exercises are not reproduced. Each lesson records its source page range in `sourceRef`.
 
 ## Scheduling contract
 

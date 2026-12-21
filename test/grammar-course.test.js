@@ -40,6 +40,23 @@ test('the shipped course passes full schema validation', () => {
   assert.deepEqual(validateCourse(course, {expectedLessons: 88, expectedToc: GRAMMAR_TOC}), []);
 });
 
+test('every grammar lesson records a contiguous source range from the reference book', () => {
+  assert.match(course.sourceNote, /Grammatik aktiv B2.?C1/);
+  let expectedPdfPage = 9;
+  for (const [index, item] of course.lessons.entries()) {
+    const source = item.sourceRef;
+    assert.equal(source.title, 'Grammatik aktiv B2–C1', item.id);
+    assert.equal(source.publisher, 'Cornelsen', item.id);
+    assert.equal(source.chapter, index + 1, item.id);
+    assert.equal(source.pdfPages[0], expectedPdfPage, `${item.id} PDF start`);
+    assert.equal(source.bookPages[0], source.pdfPages[0] + 1, `${item.id} printed start`);
+    assert.equal(source.bookPages[1], source.pdfPages[1] + 1, `${item.id} printed end`);
+    assert.ok(source.pdfPages[1] >= source.pdfPages[0], `${item.id} non-empty source range`);
+    expectedPdfPage = source.pdfPages[1] + 1;
+  }
+  assert.equal(expectedPdfPage, 231);
+});
+
 test('every lesson meets the minimum content requirements', () => {
   for (const item of course.lessons) {
     assert.ok(item.explanation.length >= 200, `${item.id} explanation`);
