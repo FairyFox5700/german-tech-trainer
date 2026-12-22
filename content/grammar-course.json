@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "courseVersion": "2026.12.3",
+  "courseVersion": "2026.12.4",
   "sourceNote": "Grammar rules are independently paraphrased and aligned chapter by chapter with Grammatik aktiv B2–C1 (Cornelsen). WerkWort examples and exercises are original practice material and may combine closely related grammar beyond a chapter's page spread; textbook exercises are not reproduced. Per-lesson page references are recorded in sourceRef.",
   "sections": [
     {
@@ -1267,9 +1267,9 @@
       "sectionId": "konjunktiv2",
       "level": "B1",
       "title": "Höflichkeit, Vorschläge, Ratschläge und Vorwürfe",
-      "summary": "Konjunktiv II for requests, suggestions, advice and reproaches.",
-      "explanation": "Konjunktiv II softens what you say. Polite requests use könnten, würden or dürfte (“Könnten Sie mir helfen?”, “Dürfte ich Sie etwas fragen?”) and fixed frames such as “Wären Sie so freundlich …?”, “Hätten Sie einen Moment Zeit?” or “Würde es Ihnen etwas ausmachen …?”. A suggestion uses können in Konjunktiv II + infinitive (Wir könnten ins Kino gehen). Advice uses sollen in Konjunktiv II + infinitive (Du solltest mehr Sport machen), “Wenn ich du wäre, würde ich …” or “An deiner Stelle würde ich …”.\nLooking back at the past, hätte + infinitive + können/sollen expresses regret or a reproach: something was possible or advisable but did not happen (Du hättest mich informieren sollen).",
-      "rule": "**Bitte:** könnten/würden/dürften Sie …?   **Vorschlag:** wir könnten + Inf.   **Rat:** du solltest + Inf. / an deiner Stelle würde ich …   **Vorwurf/Bedauern (Vergangenheit):** du hättest … sollen / können.",
+      "summary": "Konjunktiv II forms such as könnte, könntest, könnten and könntet for polite requests, suggestions, advice and reproaches.",
+      "explanation": "Konjunktiv II softens what you say. Polite requests use könnten, würden or dürfte (“Könnten Sie mir helfen?”, “Dürfte ich Sie etwas fragen?”) and fixed frames such as “Wären Sie so freundlich …?”, “Hätten Sie einen Moment Zeit?” or “Würde es Ihnen etwas ausmachen …?”. A suggestion uses können in Konjunktiv II + infinitive (Wir könnten ins Kino gehen). Advice uses sollen in Konjunktiv II + infinitive (Du solltest mehr Sport machen), “Wenn ich du wäre, würde ich …” or “An deiner Stelle würde ich …”.\n\nForms such as könnten and könntet use the Präteritum stem plus Konjunktiv II endings, with an umlaut where the verb allows it. The endings are -e, -est, -e, -en, -et, -en: ich/er/sie könnte, du könntest, wir/sie/Sie könnten, ihr könntet. The same pattern gives dürfte/dürftest/dürften/dürftet and müsste/müsstest/müssten/müsstet. Sollen has no umlaut: sollte, solltest, sollten, solltet. With würde, wäre and hätte, use würdest/würdet, wärst/wärt and hättest/hättet. The ihr ending is -et, so the correct spelling is könntet, not könntemt.\n\nLooking back at the past, hätte + infinitive + können/sollen expresses regret or a reproach: something was possible or advisable but did not happen (Du hättest mich informieren sollen).",
+      "rule": "**Endungen:** ich/er/sie **-e**, du **-est**, wir/sie/Sie **-en**, ihr **-et**.   **können:** könnte · könntest · könnte · könnten · **könntet** · könnten.   **dürfen/müssen/sollen:** dürfte/müsste/sollte; du -est, wir/Sie -en, ihr -et.   **Bitte:** könnten/würden/dürften Sie …?   **Vorschlag:** wir könnten + Inf.   **Rat:** du solltest + Inf. / an deiner Stelle würde ich …   **Vergangenheit:** du hättest … sollen/können.",
       "whenToUse": [
         "Asking politely at work, in shops and on the phone.",
         "Making suggestions in meetings.",
@@ -1286,6 +1286,11 @@
           "de": "Wir **könnten** die Besprechung auf Dienstag verschieben.",
           "en": "We could move the meeting to Tuesday.",
           "note": "Suggestion."
+        },
+        {
+          "de": "Ihr **könntet** die Aufgaben anders verteilen.",
+          "en": "You all could distribute the tasks differently.",
+          "note": "ihr-form: Präteritumstamm konnt- → könnt- + Endung -et."
         },
         {
           "de": "**An deiner Stelle würde** ich das Passwort ändern.",
@@ -1313,6 +1318,11 @@
           "note": "In the past, a reproach uses hätte + infinitive + sollen; the modal stays an infinitive (double infinitive).",
           "wrong": "Du hättest mehr Sport gemacht sollen.",
           "right": "Du hättest mehr Sport machen sollen."
+        },
+        {
+          "note": "For ihr, the Konjunktiv II ending is -et: konnt- becomes könnt- and then takes -et. Do not insert an m.",
+          "wrong": "Ihr könntemt uns helfen.",
+          "right": "Ihr könntet uns helfen."
         }
       ],
       "exercises": [
@@ -1371,6 +1381,16 @@
           "answer": "Wie wäre es, wenn wir die Aufgaben teilen?",
           "hint": "Look for “Wie wäre es, wenn …”.",
           "explanation": "“Wie wäre es, wenn …?” is a typical suggestion. The other sentences are an order, a statement of fact and a reproach."
+        },
+        {
+          "id": "gc-11-e5",
+          "type": "fill",
+          "prompt": "Ihr ___ die Besprechung auf morgen verschieben. (können, Konjunktiv II)",
+          "answers": [
+            "könntet"
+          ],
+          "hint": "For ihr, use the ending -et.",
+          "explanation": "The Präteritum stem konnt- changes to könnt- and takes the ihr ending -et: ihr könntet."
         }
       ],
       "sourceRef": {
@@ -1385,7 +1405,21 @@
           34,
           35
         ],
-        "basis": "independent paraphrase of the chapter's rule content"
+        "basis": "independent paraphrase of the chapter's rule content",
+        "relatedChapters": [
+          {
+            "chapter": 9,
+            "pdfPages": [
+              29,
+              30
+            ],
+            "bookPages": [
+              30,
+              31
+            ],
+            "reason": "formation and person endings of the Konjunktiv II forms"
+          }
+        ]
       }
     },
     {
