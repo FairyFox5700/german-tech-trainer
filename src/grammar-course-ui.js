@@ -101,6 +101,20 @@ export function createGrammarCourseUI({app, getState, saveState, esc, showToast,
     return lesson.mistakes.map(mistake => `<div class="gc-mistake"><p>${rich(mistake.note)}</p>${mistake.wrong ? `<div class="gc-pair"><p class="gc-wrong" lang="de"><span class="gc-mark">✗ Not</span> ${esc(mistake.wrong)}</p><p class="gc-right" lang="de"><span class="gc-mark">✓ Better</span> ${esc(mistake.right)}</p></div>` : ''}</div>`).join('');
   }
 
+  function learningAidsHtml(lesson) {
+    const aids = lesson.learningAids;
+    if (!aids) return '';
+    const forms = aids.buildForms.map(pattern => `<article class="gc-pattern"><h3>${esc(pattern.label)}</h3><p class="gc-formula" lang="de">${rich(pattern.formula)}</p><p>${rich(pattern.explanation)}</p><div class="gc-pattern-examples">${pattern.examples.map(example => `<p><span lang="de">${rich(example.de)}</span><small>${esc(example.en)}</small></p>`).join('')}</div></article>`).join('');
+    const table = aids.variations;
+    const variations = `<div class="gc-table-wrap"><table class="gc-variation-table"><caption>${esc(table.title)}</caption><thead><tr>${table.columns.map(column => `<th scope="col">${esc(column)}</th>`).join('')}</tr></thead><tbody>${table.rows.map(row => `<tr>${row.map((cell, index) => index === 0 ? `<th scope="row">${rich(cell)}</th>` : `<td>${rich(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${table.note ? `<p class="gc-table-note">${rich(table.note)}</p>` : ''}`;
+    const choices = aids.chooseBySituation.map(choice => `<article class="gc-choice"><p class="eyebrow">If ${esc(choice.situation)}</p><h3>${rich(choice.use)}</h3><p lang="de">${rich(choice.example)}</p></article>`).join('');
+    return `<details class="card gc-chunk gc-start" open><summary>Start here</summary><ol class="gc-body gc-steps">${aids.startHere.map(step => `<li>${rich(step)}</li>`).join('')}</ol></details>
+      <details class="card gc-chunk" open><summary>Build the forms</summary><div class="gc-body gc-patterns">${forms}</div></details>
+      <details class="card gc-chunk" open><summary>Variations</summary><div class="gc-body">${variations}</div></details>
+      <details class="card gc-chunk" open><summary>How to choose</summary><div class="gc-body gc-choices">${choices}</div></details>
+      <aside class="gc-memory" aria-label="Memory tricks"><p class="eyebrow">Memory tricks</p><ul>${aids.memoryTips.map(tip => `<li>${rich(tip)}</li>`).join('')}</ul></aside>`;
+  }
+
   function renderLesson(lesson) {
     const course = getCourse();
     const section = course.sections.find(item => item.id === lesson.sectionId);
@@ -111,6 +125,7 @@ export function createGrammarCourseUI({app, getState, saveState, esc, showToast,
       <div class="card gc-sticky" id="gcProgress">${progressBarHtml(lesson)}</div>
       <header class="gc-head"><p class="eyebrow">${esc(section?.title || '')} · <span class="gc-level">${esc(lesson.level)}</span></p><h1 id="gcTitle" tabindex="-1" lang="de"><span class="gc-title-num">${lesson.number}</span> ${esc(lesson.title)}</h1><p>${esc(lesson.summary)}</p><div class="actions"><button class="button primary" type="button" data-gc-to-practice>Jump to practice</button></div></header>
       <details class="card gc-chunk" open><summary>In plain English</summary><div class="gc-body">${paragraphs(lesson.explanation)}</div></details>
+      ${learningAidsHtml(lesson)}
       <aside class="gc-rule" aria-label="Rule to remember"><p class="eyebrow">Rule to remember</p><div class="gc-rule-text" lang="de">${ruleLines(lesson.rule)}</div></aside>
       <details class="card gc-chunk" open><summary>When to use it</summary><ul class="gc-body gc-uses">${lesson.whenToUse.map(item => `<li>${rich(item)}</li>`).join('')}</ul></details>
       <details class="card gc-chunk" open><summary>Examples <span class="gc-count-pill">${lesson.examples.length}</span></summary><div class="gc-body">${examplesHtml(lesson)}</div></details>

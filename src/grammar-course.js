@@ -215,6 +215,25 @@ export function validateCourse(course, {expectedLessons = 88, expectedToc = null
       if (((lesson[field] || '').match(/\*\*/g) || []).length % 2) errors.push(`${at}: ${field} has unbalanced ** markers`);
     }
     if (!Array.isArray(lesson.whenToUse) || lesson.whenToUse.length < 2 || lesson.whenToUse.some(item => !text(item, 10))) errors.push(`${at}: whenToUse needs at least 2 substantive items`);
+    const aids = lesson.learningAids;
+    if (!aids || !Array.isArray(aids.startHere) || aids.startHere.length < 3 || aids.startHere.some(item => !text(item, 15))) {
+      errors.push(`${at}: learningAids.startHere needs at least 3 substantive steps`);
+    }
+    if (!Array.isArray(aids?.buildForms) || aids.buildForms.length < 2) {
+      errors.push(`${at}: learningAids.buildForms needs at least 2 patterns`);
+    } else aids.buildForms.forEach((pattern, i) => {
+      if (!text(pattern?.label) || !text(pattern?.formula) || !text(pattern?.explanation, 15)) errors.push(`${at}: learning pattern ${i + 1} needs label, formula and explanation`);
+      if (!Array.isArray(pattern?.examples) || !pattern.examples.length || pattern.examples.some(example => !text(example?.de, 3) || !text(example?.en, 3))) errors.push(`${at}: learning pattern ${i + 1} needs a German/English example`);
+    });
+    const table = aids?.variations;
+    if (!text(table?.title, 3) || !Array.isArray(table?.columns) || table.columns.length < 2 || !Array.isArray(table?.rows) || table.rows.length < 3) {
+      errors.push(`${at}: learningAids.variations needs a title, 2+ columns and 3+ rows`);
+    } else if (table.rows.some(row => !Array.isArray(row) || row.length !== table.columns.length || row.some(cell => !text(cell)))) {
+      errors.push(`${at}: every variation row must match its columns and contain text`);
+    }
+    if (!Array.isArray(aids?.chooseBySituation) || aids.chooseBySituation.length < 2 || aids.chooseBySituation.some(choice => !text(choice?.situation) || !text(choice?.use) || !text(choice?.example))) errors.push(`${at}: learningAids.chooseBySituation needs at least 2 complete choices`);
+    if (!Array.isArray(aids?.memoryTips) || !aids.memoryTips.length || aids.memoryTips.some(tip => !text(tip, 8))) errors.push(`${at}: learningAids.memoryTips needs at least 1 substantive tip`);
+    if (aids && /lorem ipsum|todo|tbd|fill in later|coming soon|to be written/i.test(JSON.stringify(aids))) errors.push(`${at}: learningAids contains placeholder text`);
     if (!Array.isArray(lesson.examples) || lesson.examples.length < 3) errors.push(`${at}: at least 3 examples are required`);
     const exampleSeen = new Set();
     (lesson.examples || []).forEach((example, i) => {

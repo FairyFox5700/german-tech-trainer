@@ -74,6 +74,25 @@ test('every lesson meets the minimum content requirements', () => {
   }
 });
 
+test('every lesson teaches a beginner with steps, schemas, variations, choices and memory tips', () => {
+  for (const item of course.lessons) {
+    const aids = item.learningAids;
+    assert.ok(aids, `${item.id} learningAids`);
+    assert.ok(Array.isArray(aids.startHere) && aids.startHere.length >= 3, `${item.id} startHere`);
+    assert.ok(Array.isArray(aids.buildForms) && aids.buildForms.length >= 2, `${item.id} buildForms`);
+    for (const pattern of aids.buildForms) {
+      assert.ok(pattern.label && pattern.formula && pattern.explanation, `${item.id} complete pattern`);
+      assert.ok(Array.isArray(pattern.examples) && pattern.examples.length >= 1, `${item.id} pattern examples`);
+    }
+    const table = aids.variations;
+    assert.ok(table?.title && table.columns?.length >= 2 && table.rows?.length >= 3, `${item.id} variations table`);
+    assert.ok(table.rows.every(row => row.length === table.columns.length), `${item.id} variation row width`);
+    assert.ok(Array.isArray(aids.chooseBySituation) && aids.chooseBySituation.length >= 2, `${item.id} chooseBySituation`);
+    assert.ok(aids.chooseBySituation.every(choice => choice.situation && choice.use && choice.example), `${item.id} complete choice`);
+    assert.ok(Array.isArray(aids.memoryTips) && aids.memoryTips.length >= 1, `${item.id} memoryTips`);
+  }
+});
+
 test('lesson text is topic-specific rather than repeated template filler', () => {
   const unique = field => new Set(course.lessons.map(item => item[field])).size;
   for (const field of ['explanation', 'rule', 'summary']) assert.equal(unique(field), 88, field);
@@ -244,6 +263,15 @@ test('offline cache lists every file the course needs and the navigation links t
   for (const asset of assets.filter(item => item !== './')) await access(new URL(`../${asset.slice(2)}`, import.meta.url));
   assert.match(sw, /werkwort-v([7-9]|\d{2,})/);
   assert.equal((html.match(/data-route="grammar"/g) || []).length, 2, 'side and bottom navigation');
+});
+
+test('the grammar UI renders the beginner learning path before examples and practice', async () => {
+  const source = await read('../src/grammar-course-ui.js');
+  for (const heading of ['Start here', 'Build the forms', 'Variations', 'How to choose', 'Memory tricks']) {
+    assert.ok(source.includes(heading), heading);
+  }
+  assert.match(source, /learningAidsHtml\(lesson\)/);
+  assert.ok(source.indexOf('learningAidsHtml(lesson)') < source.indexOf('Examples <span'), 'learning path precedes examples');
 });
 
 test('the grammar UI never injects raw learner input or lesson text without escaping', async () => {

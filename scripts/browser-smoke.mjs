@@ -94,8 +94,14 @@ await page.waitForSelector('.gc-lesson');
 assert.match(page.url(),/#\/grammar\/gc-01$/);
 assert.match(await page.locator('main h1').innerText(),/Verbposition in einfachen Sätzen/);
 assert.ok(await page.locator('.gc-example').count()>=3);
-assert.ok(await page.locator('.gc-chunk').count()>=4);
+assert.ok(await page.locator('.gc-chunk').count()>=8);
 assert.equal(await page.locator('.gc-rule').count(),1);
+assert.ok(await page.locator('.gc-steps li').count()>=3);
+assert.ok(await page.locator('.gc-pattern').count()>=2);
+assert.equal(await page.locator('.gc-variation-table').count(),1);
+assert.ok(await page.locator('.gc-variation-table tbody tr').count()>=3);
+assert.ok(await page.locator('.gc-choice').count()>=2);
+assert.ok(await page.locator('.gc-memory li').count()>=1);
 assert.ok(await page.locator('.gc-step').count()>=3);
 await page.keyboard.press('p');
 // Exercise 1 (multiple choice): wrong answer first, then retry.
